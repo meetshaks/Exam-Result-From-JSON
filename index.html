@@ -1,0 +1,955 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Exam Results Processor</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.31/jspdf.plugin.autotable.min.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --primary-gradient: linear-gradient(135deg, #6366f1 0%, #a855f7 100%);
+            --secondary-gradient: linear-gradient(135deg, #3b82f6 0%, #2dd4bf 100%);
+            --glass-bg: rgba(255, 255, 255, 0.05);
+            --glass-border: rgba(255, 255, 255, 0.1);
+            --glass-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
+            --text-main: #ffffff;
+            --text-secondary: #94a3b8;
+            --success: #10b981;
+            --error: #ef4444;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Outfit', sans-serif;
+            background-color: #0f172a;
+            background-image:
+                radial-gradient(at 0% 0%, hsla(253, 16%, 7%, 1) 0, transparent 50%),
+                radial-gradient(at 50% 0%, hsla(225, 39%, 30%, 1) 0, transparent 50%),
+                radial-gradient(at 100% 0%, hsla(339, 49%, 30%, 1) 0, transparent 50%);
+            min-height: 100vh;
+            color: var(--text-main);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 2rem;
+            overflow-x: hidden;
+        }
+
+        /* Animated Background Shapes */
+        .bg-shape {
+            position: fixed;
+            border-radius: 50%;
+            filter: blur(80px);
+            z-index: -1;
+            opacity: 0.6;
+            animation: float 20s infinite;
+        }
+
+        .shape-1 {
+            top: -10%;
+            left: -10%;
+            width: 500px;
+            height: 500px;
+            background: #4f46e5;
+            animation-delay: 0s;
+        }
+
+        .shape-2 {
+            bottom: -10%;
+            right: -10%;
+            width: 600px;
+            height: 600px;
+            background: #7c3aed;
+            animation-delay: -5s;
+        }
+
+        @keyframes float {
+            0% {
+                transform: translate(0, 0) rotate(0deg);
+            }
+
+            33% {
+                transform: translate(30px, -50px) rotate(10deg);
+            }
+
+            66% {
+                transform: translate(-20px, 20px) rotate(-5deg);
+            }
+
+            100% {
+                transform: translate(0, 0) rotate(0deg);
+            }
+        }
+
+        .container {
+            width: 100%;
+            max-width: 900px;
+            background: var(--glass-bg);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid var(--glass-border);
+            border-radius: 24px;
+            box-shadow: var(--glass-shadow);
+            overflow: hidden;
+            position: relative;
+            animation: slideUp 0.8s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+
+        @keyframes slideUp {
+            from {
+                transform: translateY(40px);
+                opacity: 0;
+            }
+
+            to {
+                transform: translateY(0);
+                opacity: 1;
+            }
+        }
+
+        .header {
+            padding: 3rem 3rem 2rem;
+            text-align: center;
+            position: relative;
+        }
+
+        .header h1 {
+            font-size: 2.5rem;
+            font-weight: 700;
+            margin-bottom: 0.5rem;
+            background: linear-gradient(to right, #fff, #94a3b8);
+            -webkit-background-clip: text;
+            background-clip: text;
+            -webkit-text-fill-color: transparent;
+            letter-spacing: -0.02em;
+        }
+
+        .header p {
+            color: var(--text-secondary);
+            font-size: 1.1rem;
+            font-weight: 300;
+        }
+
+        .content {
+            padding: 2rem 3rem 3rem;
+        }
+
+        /* Upload Grid */
+        .upload-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 2rem;
+            margin-bottom: 2rem;
+        }
+
+        @media (max-width: 768px) {
+            .upload-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .upload-card {
+            background: rgba(255, 255, 255, 0.03);
+            border: 2px dashed rgba(255, 255, 255, 0.1);
+            border-radius: 20px;
+            padding: 2.5rem 1.5rem;
+            text-align: center;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            cursor: pointer;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .upload-card:hover {
+            background: rgba(255, 255, 255, 0.06);
+            border-color: #6366f1;
+            transform: translateY(-5px);
+            box-shadow: 0 10px 30px -10px rgba(99, 102, 241, 0.3);
+        }
+
+        .upload-card.dragover {
+            border-color: #a855f7;
+            background: rgba(168, 85, 247, 0.1);
+            transform: scale(0.98);
+        }
+
+        .icon-circle {
+            width: 64px;
+            height: 64px;
+            background: linear-gradient(135deg, rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0.05));
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin: 0 auto 1.5rem;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            transition: all 0.3s ease;
+        }
+
+        .upload-card:hover .icon-circle {
+            background: var(--primary-gradient);
+            transform: rotate(10deg);
+        }
+
+        .icon-circle svg {
+            width: 32px;
+            height: 32px;
+            color: white;
+        }
+
+        .upload-card h3 {
+            font-size: 1.1rem;
+            font-weight: 600;
+            margin-bottom: 0.5rem;
+            color: white;
+        }
+
+        .upload-card p {
+            font-size: 0.9rem;
+            color: var(--text-secondary);
+            margin-bottom: 1.5rem;
+        }
+
+        /* Buttons */
+        .btn {
+            border: none;
+            padding: 0.8rem 1.5rem;
+            border-radius: 12px;
+            font-family: 'Outfit', sans-serif;
+            font-weight: 600;
+            font-size: 0.95rem;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .btn-glow {
+            background: var(--primary-gradient);
+            color: white;
+            box-shadow: 0 0 20px rgba(99, 102, 241, 0.4);
+            width: 100%;
+            justify-content: center;
+            padding: 1rem;
+            font-size: 1.1rem;
+            margin-top: 2rem;
+        }
+
+        .btn-glow:hover {
+            box-shadow: 0 0 30px rgba(99, 102, 241, 0.6);
+            transform: translateY(-2px);
+        }
+
+        .btn-glow:disabled {
+            opacity: 0.7;
+            cursor: not-allowed;
+            transform: none;
+            filter: grayscale(1);
+        }
+
+        .btn-outline {
+            background: transparent;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            color: white;
+        }
+
+        .btn-outline:hover {
+            background: rgba(255, 255, 255, 0.1);
+            border-color: white;
+        }
+
+        /* File List */
+        .file-list {
+            margin-top: 2rem;
+            display: none;
+        }
+
+        .file-list.show {
+            display: grid;
+            gap: 0.75rem;
+            animation: fadeIn 0.5s ease;
+        }
+
+        .file-item {
+            background: rgba(255, 255, 255, 0.03);
+            padding: 1rem 1.25rem;
+            border-radius: 12px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border: 1px solid rgba(255, 255, 255, 0.05);
+        }
+
+        .file-info {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+        }
+
+        .file-name {
+            font-size: 0.9rem;
+            color: #e2e8f0;
+        }
+
+        .status-badge {
+            background: rgba(16, 185, 129, 0.2);
+            color: #34d399;
+            padding: 0.25rem 0.75rem;
+            border-radius: 20px;
+            font-size: 0.75rem;
+            font-weight: 600;
+            border: 1px solid rgba(16, 185, 129, 0.3);
+        }
+
+        /* Progress Bar */
+        .progress-container {
+            margin-top: 2rem;
+            display: none;
+        }
+
+        .progress-container.show {
+            display: block;
+        }
+
+        .progress-header {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 0.5rem;
+            font-size: 0.9rem;
+            color: var(--text-secondary);
+        }
+
+        .progress-track {
+            width: 100%;
+            height: 6px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 10px;
+            overflow: hidden;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: var(--secondary-gradient);
+            width: 0%;
+            border-radius: 10px;
+            transition: width 0.3s ease;
+            box-shadow: 0 0 10px rgba(45, 212, 191, 0.5);
+        }
+
+        /* Result Section */
+        .result-section {
+            margin-top: 2rem;
+            padding: 2rem;
+            background: rgba(16, 185, 129, 0.1);
+            border: 1px solid rgba(16, 185, 129, 0.2);
+            border-radius: 16px;
+            text-align: center;
+            display: none;
+            animation: popIn 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+
+        .result-section.show {
+            display: block;
+        }
+
+        @keyframes popIn {
+            from {
+                transform: scale(0.9);
+                opacity: 0;
+            }
+
+            to {
+                transform: scale(1);
+                opacity: 1;
+            }
+        }
+
+        .success-icon {
+            width: 56px;
+            height: 56px;
+            background: linear-gradient(135deg, #10b981, #059669);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin: 0 auto 1rem;
+            box-shadow: 0 0 20px rgba(16, 185, 129, 0.4);
+        }
+
+        .result-section h3 {
+            color: white;
+            font-size: 1.25rem;
+            margin-bottom: 1.5rem;
+        }
+
+        .download-btn {
+            background: #10b981;
+            color: white;
+            width: 100%;
+            max-width: 300px;
+            padding: 1rem;
+            font-size: 1rem;
+            border-radius: 12px;
+            border: none;
+            cursor: pointer;
+            font-weight: 600;
+            transition: all 0.2s;
+        }
+
+        .download-btn:hover {
+            background: #059669;
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(16, 185, 129, 0.3);
+        }
+
+        /* Status Messages */
+        .status-message {
+            margin-top: 1rem;
+            padding: 1rem;
+            border-radius: 12px;
+            font-size: 0.9rem;
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            animation: fadeIn 0.3s ease;
+        }
+
+        .status-loading {
+            background: rgba(59, 130, 246, 0.1);
+            color: #60a5fa;
+            border: 1px solid rgba(59, 130, 246, 0.2);
+        }
+
+        .status-success {
+            background: rgba(16, 185, 129, 0.1);
+            color: #34d399;
+            border: 1px solid rgba(16, 185, 129, 0.2);
+        }
+
+        .status-error {
+            background: rgba(239, 68, 68, 0.1);
+            color: #f87171;
+            border: 1px solid rgba(239, 68, 68, 0.2);
+        }
+
+        .loading-spinner {
+            width: 18px;
+            height: 18px;
+            border: 2px solid currentColor;
+            border-right-color: transparent;
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+        }
+
+        @keyframes spin {
+            to {
+                transform: rotate(360deg);
+            }
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+            }
+
+            to {
+                opacity: 1;
+            }
+        }
+
+        /* Modal */
+        .modal {
+            display: none;
+            position: fixed;
+            z-index: 1000;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.7);
+            backdrop-filter: blur(8px);
+            align-items: center;
+            justify-content: center;
+        }
+
+        .modal.show {
+            display: flex;
+        }
+
+        .modal-content {
+            background: #1e293b;
+            padding: 2.5rem;
+            border-radius: 20px;
+            text-align: center;
+            width: 90%;
+            max-width: 400px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5);
+            animation: slideUp 0.3s ease;
+        }
+
+        .modal h3 {
+            color: white;
+            font-size: 1.2rem;
+            margin-bottom: 1.5rem;
+        }
+
+        #fileInput,
+        #zipInput {
+            display: none;
+        }
+    </style>
+</head>
+
+<body>
+    <!-- Background Shapes -->
+    <div class="bg-shape shape-1"></div>
+    <div class="bg-shape shape-2"></div>
+
+    <div class="container">
+        <div class="header">
+            <h1>Exam Results Processor</h1>
+            <p>Transform raw JSON data into professional PDF reports</p>
+        </div>
+
+        <div class="content">
+            <div class="upload-grid">
+                <!-- Option 1: ZIP -->
+                <div class="upload-card" id="zipUploadArea" onclick="document.getElementById('zipInput').click()">
+                    <div class="icon-circle">
+                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor"
+                            stroke-width="1.5">
+                            <path stroke-linecap="round" stroke-linejoin="round"
+                                d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" />
+                        </svg>
+                    </div>
+                    <h3>Upload ZIP Archive</h3>
+                    <p>Drag & drop or click to browse</p>
+                    <button class="btn btn-outline" onclick="document.getElementById('zipInput').click()">Select
+                        ZIP</button>
+                    <input type="file" id="zipInput" accept=".zip">
+                </div>
+
+                <!-- Option 2: Individual Files -->
+                <div class="upload-card" id="uploadArea" onclick="document.getElementById('fileInput').click()">
+                    <div class="icon-circle">
+                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor"
+                            stroke-width="1.5">
+                            <path stroke-linecap="round" stroke-linejoin="round"
+                                d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                        </svg>
+                    </div>
+                    <h3>Upload JSON Files</h3>
+                    <p>Select multiple files at once</p>
+                    <button class="btn btn-outline" onclick="document.getElementById('fileInput').click()">Select
+                        Files</button>
+                    <input type="file" id="fileInput" multiple accept=".json">
+                </div>
+            </div>
+
+            <div id="zipStatus" class="status-message" style="display: none;"></div>
+
+            <div class="file-list" id="fileList"></div>
+
+            <button class="btn btn-glow process-btn" id="processBtn" style="display: none;">
+                <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none"
+                    stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M13 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"></path>
+                    <polyline points="13 2 13 9 20 9"></polyline>
+                </svg>
+                Generate PDF Report
+            </button>
+
+            <div class="progress-container" id="progressBar">
+                <div class="progress-header">
+                    <span>Processing files...</span>
+                    <span id="progressText">0%</span>
+                </div>
+                <div class="progress-track">
+                    <div class="progress-fill" id="progressFill"></div>
+                </div>
+            </div>
+
+            <div class="result-section" id="resultSection">
+                <div class="success-icon">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none"
+                        stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"
+                        style="color: white;">
+                        <polyline points="20 6 9 17 4 12"></polyline>
+                    </svg>
+                </div>
+                <h3>Report Ready for Download</h3>
+                <button class="download-btn" id="downloadBtn">
+                    Download PDF
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Download Progress Modal -->
+    <div id="downloadModal" class="modal">
+        <div class="modal-content">
+            <h3>Preparing Download</h3>
+            <div class="progress-track" style="margin-bottom: 1rem;">
+                <div class="progress-fill" id="downloadProgressFill"></div>
+            </div>
+            <p id="downloadStatus" style="color: var(--text-secondary); font-size: 0.9rem;">Initializing...</p>
+        </div>
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+    <script>
+        const { jsPDF } = window.jspdf;
+        let uploadedFiles = [];
+        let generatedPDF = null;
+
+        const fileInput = document.getElementById('fileInput');
+        const uploadArea = document.getElementById('uploadArea');
+        const fileList = document.getElementById('fileList');
+        const processBtn = document.getElementById('processBtn');
+        const progressBar = document.getElementById('progressBar');
+        const progressFill = document.getElementById('progressFill');
+        const progressText = document.getElementById('progressText');
+        const resultSection = document.getElementById('resultSection');
+        const downloadBtn = document.getElementById('downloadBtn');
+        const zipInput = document.getElementById('zipInput');
+        const zipUploadArea = document.getElementById('zipUploadArea');
+        const zipStatus = document.getElementById('zipStatus');
+
+        // Stop propagation for buttons inside cards to avoid double triggering
+        document.querySelectorAll('.upload-card button').forEach(btn => {
+            btn.addEventListener('click', (e) => e.stopPropagation());
+        });
+
+        // ZIP file upload handler
+        zipInput.addEventListener('change', handleZipUpload);
+
+        // ZIP drag and drop
+        zipUploadArea.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            zipUploadArea.classList.add('dragover');
+        });
+
+        zipUploadArea.addEventListener('dragleave', () => {
+            zipUploadArea.classList.remove('dragover');
+        });
+
+        zipUploadArea.addEventListener('drop', async (e) => {
+            e.preventDefault();
+            zipUploadArea.classList.remove('dragover');
+            const files = Array.from(e.dataTransfer.files).filter(f => f.name.endsWith('.zip'));
+            if (files.length > 0) {
+                await processZipFile(files[0]);
+            }
+        });
+
+        async function handleZipUpload(e) {
+            const file = e.target.files[0];
+            if (file) {
+                await processZipFile(file);
+            }
+        }
+
+        async function processZipFile(zipFile) {
+            try {
+                showZipStatus('loading', `Extracting files from ${zipFile.name}...`);
+
+                const zip = new JSZip();
+                const contents = await zip.loadAsync(zipFile);
+
+                const jsonFiles = [];
+                const filePromises = [];
+
+                contents.forEach((relativePath, file) => {
+                    if (relativePath.endsWith('.json') && !file.dir) {
+                        filePromises.push(
+                            file.async('text').then(content => {
+                                jsonFiles.push({
+                                    name: relativePath.split('/').pop(),
+                                    text: async () => content
+                                });
+                            })
+                        );
+                    }
+                });
+
+                await Promise.all(filePromises);
+
+                if (jsonFiles.length === 0) {
+                    showZipStatus('error', 'No JSON files found in the ZIP file');
+                    return;
+                }
+
+                uploadedFiles = jsonFiles;
+                displayFileList();
+                processBtn.style.display = 'flex';
+                resultSection.classList.remove('show');
+                setTimeout(() => {
+                    processBtn.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                }, 100);
+
+                showZipStatus('success', `Successfully extracted ${jsonFiles.length} JSON file(s)`);
+
+            } catch (error) {
+                showZipStatus('error', `Error processing ZIP file: ${error.message}`);
+            }
+        }
+
+        function showZipStatus(type, message) {
+            zipStatus.style.display = 'flex';
+            zipStatus.innerHTML = '';
+            zipStatus.className = 'status-message'; // reset
+            zipStatus.classList.add(`status-${type}`);
+
+            if (type === 'loading') {
+                zipStatus.innerHTML = `<div class="loading-spinner"></div><span>${message}</span>`;
+            } else {
+                const icon = type === 'success' ? '✓' : '⚠️';
+                zipStatus.innerHTML = `<span style="font-weight:bold">${icon}</span><span>${message}</span>`;
+            }
+        }
+
+        // File input change
+        fileInput.addEventListener('change', handleFiles);
+
+        // Drag and drop
+        uploadArea.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            uploadArea.classList.add('dragover');
+        });
+
+        uploadArea.addEventListener('dragleave', () => {
+            uploadArea.classList.remove('dragover');
+        });
+
+        uploadArea.addEventListener('drop', (e) => {
+            e.preventDefault();
+            uploadArea.classList.remove('dragover');
+            const files = Array.from(e.dataTransfer.files).filter(f => f.name.endsWith('.json'));
+            handleFileSelection(files);
+        });
+
+        function handleFiles(e) {
+            const files = Array.from(e.target.files);
+            handleFileSelection(files);
+        }
+
+        function handleFileSelection(files) {
+            uploadedFiles = files;
+            displayFileList();
+            processBtn.style.display = 'flex';
+            resultSection.classList.remove('show');
+            setTimeout(() => {
+                processBtn.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            }, 100);
+        }
+
+        function displayFileList() {
+            fileList.innerHTML = '';
+            fileList.classList.add('show');
+
+            uploadedFiles.forEach(file => {
+                const fileItem = document.createElement('div');
+                fileItem.className = 'file-item';
+                fileItem.innerHTML = `
+                    <div class="file-info">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color: #94a3b8"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+                        <span class="file-name">${file.name}</span>
+                    </div>
+                    <span class="status-badge">Ready</span>
+                `;
+                fileList.appendChild(fileItem);
+            });
+        }
+
+        processBtn.addEventListener('click', processFiles);
+
+        async function processFiles() {
+            if (uploadedFiles.length === 0) return;
+
+            processBtn.disabled = true;
+            progressBar.classList.add('show');
+            resultSection.classList.remove('show');
+
+            const results = [];
+            let examInfo = {};
+
+            for (let i = 0; i < uploadedFiles.length; i++) {
+                const progress = ((i + 1) / uploadedFiles.length) * 100;
+                progressFill.style.width = progress + '%';
+                if (progressText) progressText.textContent = Math.round(progress) + '%';
+
+                try {
+                    const text = await uploadedFiles[i].text();
+                    const data = JSON.parse(text);
+
+                    if (i === 0) {
+                        const exam = data.exam || {};
+                        const startTime = exam.startTime || '';
+                        let dateStr = 'N/A';
+
+                        if (startTime) {
+                            try {
+                                const datepart = startTime.split(',')[0];
+                                const [month, day, year] = datepart.split('/');
+                                const dt = new Date(year, month - 1, day);
+                                dateStr = dt.toLocaleDateString('en-US', {
+                                    year: 'numeric',
+                                    month: 'long',
+                                    day: 'numeric'
+                                });
+                            } catch {
+                                dateStr = startTime.split(',')[0];
+                            }
+                        }
+
+                        examInfo = {
+                            title: exam.title || 'Exam Results',
+                            totalQuestions: exam.totalQuestions || 'N/A',
+                            timeLimit: exam.timeLimit || 'N/A',
+                            date: dateStr
+                        };
+                    }
+
+                    const candidate = data.candidate || {};
+                    const performance = data.performance || {};
+
+                    results.push({
+                        name: candidate.name || 'Unknown',
+                        studentId: candidate.studentId || 'N/A',
+                        correct: performance.correct || 0,
+                        incorrect: performance.incorrect || 0,
+                        unanswered: performance.unanswered || 0,
+                        timeTaken: parseTimeTaken(performance.timeTaken)
+                    });
+                } catch (error) {
+                    console.error('Error processing file:', uploadedFiles[i].name, error);
+                }
+            }
+
+            results.sort((a, b) => String(a.studentId).localeCompare(String(b.studentId)));
+
+            generatePDF(results, examInfo);
+
+            processBtn.disabled = false;
+            resultSection.classList.add('show');
+            setTimeout(() => {
+                downloadBtn.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            }, 100);
+        }
+
+        function parseTimeTaken(timeStr) {
+            if (!timeStr) return 'N/A';
+            return String(timeStr).replace('minutes', 'min').replace('seconds', 'sec');
+        }
+
+        function generatePDF(results, examInfo) {
+            const doc = new jsPDF();
+
+            // Title
+            doc.setFontSize(16);
+            doc.setFont(undefined, 'bold');
+            doc.text(examInfo.title, 105, 15, { align: 'center' });
+
+            // Metadata table
+            doc.setFontSize(10);
+            doc.autoTable({
+                startY: 25,
+                head: [['Exam Details', 'Information']],
+                body: [
+                    ['Total Questions', String(examInfo.totalQuestions)],
+                    ['Time Limit', String(examInfo.timeLimit).replace('minutes', 'min')],
+                    ['Date', String(examInfo.date)],
+                    ['Total Students', String(results.length)]
+                ],
+                theme: 'grid',
+                headStyles: { fillColor: [99, 102, 241] } // Indigo
+            });
+
+            // Grading system
+            const gradingY = doc.lastAutoTable.finalY + 10;
+            doc.setFontSize(12);
+            doc.setFont(undefined, 'bold');
+            doc.text('Grading System (Based on Accuracy)', 14, gradingY);
+
+            doc.setFontSize(10);
+            doc.setFont(undefined, 'normal');
+            doc.text('• Excellent: 80% or above', 14, gradingY + 7);
+            doc.text('• Very Good: 70% - 79%', 14, gradingY + 13);
+            doc.text('• Good: 60% - 69%', 14, gradingY + 19);
+            doc.text('• Average: 50% - 59%', 14, gradingY + 25);
+            doc.text('• Needs Improvement: Below 50%', 14, gradingY + 31);
+
+            // Results table
+            const tableData = results.map(r => {
+                const total = parseInt(examInfo.totalQuestions) || 0;
+                const correct = parseInt(r.correct) || 0;
+                const scorePercentage = total > 0 ? Math.round((correct / total) * 100) : 0;
+
+                return [
+                    r.name.substring(0, 25),
+                    r.studentId,
+                    r.correct,
+                    r.incorrect,
+                    r.unanswered,
+                    r.timeTaken,
+                    scorePercentage + '%'
+                ];
+            });
+
+            doc.autoTable({
+                startY: gradingY + 40,
+                head: [['Name', 'Student ID', 'Correct', 'Wrong', 'Unanswered', 'Time', 'Score']],
+                body: tableData,
+                theme: 'striped',
+                headStyles: { fillColor: [99, 102, 241] }, // Indigo
+                styles: { fontSize: 9 }
+            });
+
+            generatedPDF = doc;
+        }
+
+        downloadBtn.addEventListener('click', () => {
+            if (generatedPDF) {
+                const modal = document.getElementById('downloadModal');
+                const progressFill = document.getElementById('downloadProgressFill');
+                const status = document.getElementById('downloadStatus');
+
+                modal.classList.add('show');
+                progressFill.style.width = '0%';
+                status.textContent = 'Preparing file...';
+
+                let width = 0;
+                const interval = setInterval(() => {
+                    width += 5;
+                    progressFill.style.width = width + '%';
+
+                    if (width >= 100) {
+                        clearInterval(interval);
+                        status.textContent = 'Download starting...';
+
+                        setTimeout(() => {
+                            generatedPDF.save('exam_results.pdf');
+                            setTimeout(() => {
+                                modal.classList.remove('show');
+                            }, 1000);
+                        }, 500);
+                    }
+                }, 20);
+            }
+        });
+    </script>
+</body>
+
+</html>
